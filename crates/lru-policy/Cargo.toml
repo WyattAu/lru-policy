@@ -1,0 +1,36 @@
+[package]
+name = "lru-policy"
+description = "Synchronous, allocation-free-per-operation LRU eviction policy: intrusive doubly-linked list over a slab, O(1) touch/evict, no_std + alloc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["lru", "cache", "eviction", "policy", "no-std"]
+categories = ["data-structures", "caching", "no-std"]
+
+[dependencies]
+# no_std HashMap: alloc has no HashMap (needs std RandomState); hashbrown
+# with default-hasher provides the std-compatible hasher. The policy stores
+# keys exactly once in its slab and only indices in the hash table.
+hashbrown = { version = "0.17", default-features = false, features = ["default-hasher"] }
+
+[dev-dependencies]
+proptest.workspace = true
+iai-callgrind.workspace = true
+
+[[bench]]
+name = "iai"
+harness = false
+
+[lints]
+workspace = true
+
+[package.metadata.layers]
+tier = "L0" # zero estate deps: leaf position
+
+[package.metadata.notes]
+hot-path = "no panics, O(1) touch/evict, no allocation per operation after warm-up, memory bounded by capacity"
+policy = "orders keys only - no value type; callers keep the map and drop the value when touch returns its key"
+verified = "proptest differential vs a naive VecDeque model; kani index/capacity/order harnesses in src/verify.rs (see REQUIREMENTS.md)"

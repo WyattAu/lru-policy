@@ -1,0 +1,33 @@
+# Estate tier-A gate matrix (roadmap Part 3): pedantic clippy, coverage,
+# miri, iai counters, machete, kani. The kani job is driven by the rust-kit
+# `kani` input at the pinned version the local REQUIREMENTS.md verdicts were
+# recorded with.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  schedule:
+    - cron: "0 6 1 * *" # monthly bitrot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@13ddb6cfd04b
+    with:
+      tier: a
+      all-features: true
+      miri: true
+      iai: true
+      machete: true
+      kani: true
+      kani-version: "0.67.0"
+      coverage-test-threads: "4"
