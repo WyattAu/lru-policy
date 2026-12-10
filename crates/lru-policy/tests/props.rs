@@ -85,7 +85,7 @@ fn check_remove_against_model(capacity: usize, ops: &[(bool, u16)]) {
             let expected = model
                 .iter()
                 .position(|&k| k == key)
-                .map(|pos| model.remove(pos).expect("found"));
+                .and_then(|pos| model.remove(pos));
             assert_eq!(removed, expected, "removed key");
         }
         assert_eq!(lru.len(), model.len(), "len");
