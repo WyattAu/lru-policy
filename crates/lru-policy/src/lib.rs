@@ -158,6 +158,37 @@ impl<K: Hash + Eq, S: BuildHasher> Lru<K, S> {
         evicted
     }
 
+    /// Removes `key` from the policy if tracked, returning it. Recency of
+    /// the remaining keys is preserved (no reordering beyond the removal).
+    pub fn remove(&mut self, key: &K) -> Option<K> {
+        let idx = self.find(key)?;
+        self.unlink(idx);
+        let key = self
+            .entries
+            .get_mut(idx)
+            .and_then(|entry| entry.key.take())?;
+        let hash = self.hasher.hash_one(&key);
+        if let Ok(entry) = self.index.find_entry(hash, |&i| i == idx) {
+            entry.remove();
+        }
+        if let Some(slot) = self.entries.get_mut(idx) {
+            *slot = Entry::free(self.free);
+        }
+        self.free = Some(idx);
+        self.len -= 1;
+        Some(key)
+    }
+
+    /// Empties the policy (capacity is kept; the slab is reused).
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.index.clear();
+        self.head = None;
+        self.tail = None;
+        self.free = None;
+        self.len = 0;
+    }
+
     /// Returns whether `key` is currently tracked (without changing recency).
     #[must_use]
     pub fn contains(&self, key: &K) -> bool {

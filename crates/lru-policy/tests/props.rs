@@ -62,6 +62,48 @@ impl Hash for Colliding {
     }
 }
 
+/// Mixed touch/remove sequences must agree with the model on every
+/// observable: eviction victim, removed key, length, membership, order.
+fn check_remove_against_model(capacity: usize, ops: &[(bool, u16)]) {
+    let mut lru = Lru::new(capacity);
+    let mut model: VecDeque<u16> = VecDeque::new();
+    for &(is_touch, key) in ops {
+        if is_touch {
+            let evicted = lru.touch(key);
+            if let Some(pos) = model.iter().position(|&k| k == key) {
+                model.remove(pos);
+            }
+            model.push_front(key);
+            let expected = if model.len() > capacity {
+                model.pop_back()
+            } else {
+                None
+            };
+            assert_eq!(evicted, expected, "eviction victim");
+        } else {
+            let removed = lru.remove(&key);
+            let expected = model
+                .iter()
+                .position(|&k| k == key)
+                .map(|pos| model.remove(pos).expect("found"));
+            assert_eq!(removed, expected, "removed key");
+        }
+        assert_eq!(lru.len(), model.len(), "len");
+        assert_eq!(
+            lru.iter_recency().copied().collect::<Vec<_>>(),
+            model.iter().copied().collect::<Vec<_>>(),
+            "recency order"
+        );
+        for probe in 0..8u16 {
+            assert_eq!(lru.contains(&probe), model.contains(&probe), "contains");
+        }
+    }
+    lru.clear();
+    assert!(lru.is_empty(), "clear empties");
+    assert_eq!(lru.capacity(), capacity, "clear keeps capacity");
+    assert_eq!(lru.iter_recency().count(), 0);
+}
+
 proptest! {
     #[test]
     fn differential_against_naive_model(
@@ -80,5 +122,13 @@ proptest! {
     ) {
         let keys: Vec<Colliding> = ops.into_iter().map(Colliding).collect();
         check_against_model(capacity, &keys);
+    }
+
+    #[test]
+    fn remove_and_clear_match_the_model(
+        capacity in 0usize..6,
+        ops in prop::collection::vec((any::<bool>(), 0u16..8), 0..64),
+    ) {
+        check_remove_against_model(capacity, &ops);
     }
 }
