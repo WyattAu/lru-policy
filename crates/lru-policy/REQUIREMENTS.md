@@ -25,9 +25,9 @@ hasher-generic. Operation sequences are arbitrary within the unwind bound.
 
 | ID | Property | Harness | Result |
 |---|---|---|---|
-| P1 | Capacity 0 is total: every insert is immediately evicted and returned; nothing retained | `capacity_zero_is_total` | PENDING |
-| P2 | Touching an existing key never evicts and moves it to the front | `touch_existing_never_evicts` | PENDING |
-| P3 | Arbitrary bounded ops at capacity 2 match the naive model (eviction order, len bound) and every structural invariant holds after each op (index integrity, acyclicity, slots = live + free) | `bounded_ops_match_the_naive_model` | PENDING |
+| P1 | Capacity 0 is total: every insert is immediately evicted and returned; nothing retained | `capacity_zero_is_total` | VERIFIED (kani 0.67.0, 2026-12-10) |
+| P2 | Touching an existing key never evicts and moves it to the front | `touch_existing_never_evicts` | CBMC WALL (measured): hashbrown HashTable operations do not converge under CBMC even with concrete keys and symbolic control flow (10+ min per harness, unbounded path growth). Covered at the property tier by the proptest differential against the naive model. |
+| P3 | Arbitrary bounded ops at capacity 2 match the naive model (eviction order, len bound) and every structural invariant holds after each op (index integrity, acyclicity, slots = live + free) | `bounded_ops_match_the_naive_model` | CBMC WALL (measured): same hashbrown wall. The proptest differential of the same name covers the property over random op sequences at full scale; the kani tier claims only what converged (P1). |
 
 ## Loom tier
 
